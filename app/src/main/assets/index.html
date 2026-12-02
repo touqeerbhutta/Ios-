@@ -152,6 +152,10 @@ body{display:flex;align-items:center;justify-content:center}
 .cols{display:flex;gap:12px;flex-wrap:wrap}
 .cols i{width:34px;height:34px;border-radius:50%;border:3px solid transparent;box-shadow:0 0 0 1px #fff4;cursor:pointer}
 .cols i.on{border-color:#1c1a34;box-shadow:0 0 0 3px #fff}
+.ic em img,.mi img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#open .in b img{width:100%;height:100%;border-radius:22%}
+.stint .ic img{filter:grayscale(1)}
+#fo{align-items:flex-start}#fo .panel{margin:auto;max-width:100%}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
 </style>
 </head>
@@ -225,7 +229,28 @@ Compass:`<circle cx="30" cy="30" r="19" fill="none" stroke="#fff" stroke-width="
 const BG={Camera:G("#f2f2f5","#a8a8ae"),Maps:G("#eaf4e2","#cfe5c2"),Notes:G("#fff","#f2f2ee"),Wallet:G("#2a2a2e","#000"),Photos:G("#fff","#ececec"),Calculator:G("#4a4a4f","#1c1c1e"),Stocks:G("#1c1c1e","#000"),TV:G("#1c1c1e","#000"),Clock:G("#1c1c1e","#000")};
 const LIGHT=['Camera','Maps','Notes','Calendar','Health','Photos'];
 APPS.forEach(a=>{a[1]=S(ICONS[a[0]]);if(BG[a[0]])a[2]=BG[a[0]]});
-const DOCK=[0,1,2,3],FOLD=[8,9,11,21,22,23];
+const RM=typeof Launcher!=='undefined';
+let DOCK=[0,1,2,3],FOLD=[8,9,11,21,22,23],PAGES=[[4,5,6,7,'F',10,12,13,14,15,16,17],[18,19,20]];
+const HID=new Set();
+if(RM){try{
+ const R=JSON.parse(Launcher.getApps()),sc=R.sc||{};
+ [['Camera','cam'],['Clock','clock'],['Calculator','calc'],['Music','music']].forEach(([n,k])=>{const i=APPS.findIndex(a=>a[0]===n);if(i>=0&&sc[k])APPS[i][4]=sc[k]});
+ const real=[];
+ R.apps.forEach(x=>{APPS.push([x.n,`<img src="https://icon.local/${x.p}.png" decoding="async" draggable="false" alt="">`,G('#2b2b30','#1c1c1e'),x.c,x.p,1]);real.push(APPS.length-1)});
+ const by=new Map(real.map(i=>[APPS[i][4],i])),placed=new Set();
+ let L=null;try{L=JSON.parse(localStorage.getItem('ioslay')||'null')}catch(e){}
+ ((L&&L.hidden)||[]).forEach(p=>{HID.add(p);if(by.has(p))placed.add(by.get(p))});
+ const pick=a=>(a||[]).map(p=>by.get(p)).filter(i=>i!==undefined&&!placed.has(i)&&placed.add(i));
+ DOCK=pick(L?L.dock:R.dock);
+ let pg=(L&&L.pages)?L.pages.map(pick):[];
+ real.filter(i=>!placed.has(i)).forEach(i=>{if(!pg.length)pg.push([]);let l=pg.length-1;if(pg[l].length>=(l===0?12:20)){pg.push([]);l++}pg[l].push(i)});
+ pg=pg.filter((q,k)=>q.length||k===0);if(!pg.length)pg=[[]];
+ PAGES=pg;FOLD=[];
+}catch(e){console.log(e)}}
+function saveLay(){if(!RM)return;try{
+ const pk=e=>{const a=e.dataset.i&&APPS[+e.dataset.i];return a&&a[5]?a[4]:null};
+ localStorage.setItem('ioslay',JSON.stringify({dock:[...dock.children].map(pk).filter(Boolean),
+  pages:[...pager.querySelectorAll('.page>.grid')].map(g=>[...g.children].map(pk).filter(Boolean)),hidden:[...HID]}))}catch(e){}}
 const phone=$('#phone'),pager=$('#pager'),dock=$('#dock'),dots=$('#dots');
 const appEl=i=>{const a=APPS[i],d=document.createElement('div');d.className='app'+(LIGHT.includes(a[0])?' lt':'');d.dataset.i=i;
  d.innerHTML=`<div class="ic" style="background:${a[2]}"><em>${a[1]}</em></div><span>${a[0]}</span><b class="x">−</b>`;return d};
@@ -236,7 +261,7 @@ weather:()=>`<div class="widget glass" style="background:linear-gradient(160deg,
 calendar:()=>`<div class="widget glass cal"><b class="wd" style="color:#ff6b6b"></b><div class="t wn"></div><small class="wm"></small><b class="x">−</b></div>`,
 clock:()=>`<div class="widget glass"><b>Clock</b><div class="t wt"></div><small class="wd2"></small><b class="x">−</b></div>`,
 battery:()=>`<div class="widget glass" style="background:linear-gradient(160deg,#34c759cc,#1b8a3acc)"><b>Battery</b><div class="t wb">82%</div><small>Phone</small><b class="x">−</b></div>`};
-const pages=[[4,5,6,7,'F',10,12,13,14,15,16,17],[18,19,20]];
+const pages=PAGES;
 pages.forEach((c,n)=>{const p=document.createElement('div');p.className='page';
  if(n===0)p.innerHTML=`<div class="wrow">${WG.weather()}${WG.calendar()}</div>`;
  const g=document.createElement('div');g.className='grid';c.forEach(i=>g.append(i==='F'?foldEl():appEl(i)));p.append(g);pager.append(p)});
@@ -244,9 +269,11 @@ DOCK.forEach(i=>dock.append(appEl(i)));
 const lib=document.createElement('div');lib.className='page';
 lib.innerHTML='<div class="title">App Library</div><input class="field glass" id="lq" placeholder="App Library"><div class="lib" id="libg"></div>';
 pager.append(lib);
-const cats={};APPS.forEach((a,i)=>(cats[a[3]]??=[]).push(i));
+const cats={};APPS.forEach((a,i)=>{if(RM&&!a[5])return;(cats[a[3]]??=[]).push(i)});
 Object.entries(cats).forEach(([k,v])=>{const c=document.createElement('div');c.className='cat glass';c.innerHTML=`<h4>${k}</h4><div class="m"></div>`;
- v.slice(0,4).forEach(i=>c.querySelector('.m').append(appEl(i)));lib.querySelector('#libg').append(c)});
+ v.slice(0,4).forEach(i=>c.querySelector('.m').append(appEl(i)));
+ if(RM)c.addEventListener('click',e=>{if(e.target.closest('.app'))return;$('#fo h3').textContent=k;const fg=$('#fg');fg.innerHTML='';v.forEach(i=>fg.append(appEl(i)));$('#fo').classList.add('on')});
+ lib.querySelector('#libg').append(c)});
 lib.querySelectorAll('.cat .app span').forEach(s=>s.remove());
 FOLD.forEach(i=>$('#fg').append(appEl(i)));
 const total=pager.children.length;for(let i=0;i<total;i++){const d=document.createElement('i');d.onclick=()=>pager.scrollTo({left:i*pager.clientWidth,behavior:'smooth'});dots.append(d)}
@@ -279,7 +306,8 @@ const op=$('#open');let cur=null;
 function openApp(el){const a=APPS[+el.dataset.i],r=(el.querySelector('.ic')||el).getBoundingClientRect(),p=phone.getBoundingClientRect();
  cur={l:r.left-p.left,t:r.top-p.top,w:r.width,h:r.height};op.classList.remove('full');
  const W=phone.clientWidth,H=phone.clientHeight;cur.tf=`translate(${cur.l}px,${cur.t}px) scale(${cur.w/W},${cur.h/H})`;op.style.cssText=`display:block;background:${a[2]};transform:${cur.tf}`;
- op.querySelector('.in').style.color=LIGHT.includes(a[0])?'#111':'#fff';op.querySelector('.in').innerHTML=`<b>${a[1]}</b><p>${a[0]}</p><small>Swipe up from the bar to go home</small>`;
+ op.querySelector('.in').style.color=LIGHT.includes(a[0])?'#111':'#fff';op.querySelector('.in').innerHTML=a[4]?`<b>${a[1]}</b>`:`<b>${a[1]}</b><p>${a[0]}</p><small>Swipe up from the bar to go home</small>`;
+ if(a[4])setTimeout(()=>{try{Launcher.launch(a[4])}catch(e){}},200);
  requestAnimationFrame(()=>requestAnimationFrame(()=>{op.classList.add('full');op.style.transform='none';
   pager.style.transform='scale(.92)';pager.style.opacity='.4';dock.style.transform='translateY(150px)'}))}
 function closeApp(){if(!cur)return;op.classList.remove('full');
@@ -303,11 +331,11 @@ phone.addEventListener('pointermove',e=>{if(timer&&timer!=='L'&&Math.hypot(e.cli
 phone.addEventListener('click',e=>{
  if(timer==='L'){timer=null;return}
  if(openSh&&Date.now()-openSh>200&&!e.target.closest('.sheet')){$('#sheet').classList.remove('on');openSh=0;return}
- const x=e.target.closest('.x');if(x){const el=x.parentElement;el.classList.add('gone');setTimeout(()=>flip(()=>{const w=el.parentElement;el.remove();if(w&&w.classList.contains('wrow')&&!w.children.length)w.remove()},el),240);return}
+ const x=e.target.closest('.x');if(x){const el=x.parentElement;el.classList.add('gone');{const a=el.dataset.i&&APPS[+el.dataset.i];if(a&&a[5])HID.add(a[4])}setTimeout(()=>{flip(()=>{const w=el.parentElement;el.remove();if(w&&w.classList.contains('wrow')&&!w.children.length)w.remove()},el);saveLay()},240);return}
  if(e.target.closest('.ov')&&!e.target.closest('.app,.panel,.ct,.field')){closeAll();return}
  const a=e.target.closest('.app');if(!a||cur||edit)return;
  if(a.classList.contains('fold')){$('#fo').classList.add('on');return}
- $('#spot').classList.remove('on');$('#fo').classList.remove('on');APPS[+a.dataset.i][0]==='Settings'?sheetC():openApp(a)});
+ $('#spot').classList.remove('on');$('#fo').classList.remove('on');(!APPS[+a.dataset.i][5]&&APPS[+a.dataset.i][0]==='Settings')?sheetC():openApp(a)});
 // control center
 
 const I=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -354,7 +382,7 @@ document.querySelectorAll('.vs').forEach(v=>{const f=v.querySelector('i');
 const spot=$('#spot');
 spot.innerHTML='<input class="field glass" id="q" placeholder="Search apps"><div class="grid" id="sg"></div>';
 const sg=$('#sg'),q=$('#q');
-const render=t=>{sg.innerHTML='';APPS.forEach((a,i)=>{if(a[0].toLowerCase().includes(t.toLowerCase()))sg.append(appEl(i))})};
+const render=t=>{sg.innerHTML='';APPS.forEach((a,i)=>{if(RM&&!a[5])return;if(a[0].toLowerCase().includes(t.toLowerCase()))sg.append(appEl(i))})};
 render('');q.oninput=()=>render(q.value);
 $('#search').onclick=()=>{spot.classList.add('on');q.value='';render('');q.focus()};
 // swipe down: top-right = control center, elsewhere = search
@@ -433,7 +461,7 @@ phone.addEventListener('pointermove',e=>{if(!drag)return;const p=phone.getBoundi
   const r=o.getBoundingClientRect(),nx=e.clientX<r.left+r.width/2?o:o.nextSibling;
   if(o.parentNode!==drag.a.parentNode||(nx!==drag.a&&nx!==drag.a.nextSibling))flip(()=>o.parentNode.insertBefore(drag.a,nx),drag.a)}
  else if(!o&&t){const gr=t.closest('.page>.grid');if(gr&&!gr.contains(drag.a)&&!gr.children.length)flip(()=>gr.append(drag.a),drag.a)}});
-const endDrag=()=>{if(!drag)return;if(drag.on){drag.g.remove();drag.a.style.opacity='';if(navigator.vibrate)navigator.vibrate(8)}clearTimeout(drag.es);drag=null};
+const endDrag=()=>{if(!drag)return;if(drag.on){drag.g.remove();drag.a.style.opacity='';saveLay();if(navigator.vibrate)navigator.vibrate(8)}clearTimeout(drag.es);drag=null};
 ['pointerup','pointercancel'].forEach(ev=>phone.addEventListener(ev,endDrag));
 // ===== lock screen customisation =====
 const FONTS=[['Default','-apple-system,"SF Pro Display",Inter,system-ui,sans-serif'],['Rounded','ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif'],['Serif','"New York",Georgia,"Times New Roman",serif'],['Mono','ui-monospace,"SF Mono",Menlo,Consolas,monospace'],['Condensed','"Arial Narrow","Roboto Condensed",Impact,sans-serif']];
@@ -489,7 +517,9 @@ sh.addEventListener('change',e=>{if(e.target.classList.contains('lwr'))save();
  else if(e.target.id==='fl')shrink(e.target.files[0],u=>{ST.limg=u;ST.lwp='img';apply();save();sheetL()})});
 lock.addEventListener('pointermove',e=>{if(ly!==null&&Math.abs(e.clientY-ly)>10)clearTimeout(lt)});
 lock.addEventListener('pointercancel',()=>{clearTimeout(lt);ly=null;lock.style.transition='';pager.style.transition=dock.style.transition='';lock.style.transform='';lockHome()});
-window.onHome=window.onBack=()=>{if(lock.classList.contains('gone'))closeAll()};
+window.onBack=()=>{if(lock.classList.contains('gone'))closeAll()};
+window.onHome=()=>{if(!lock.classList.contains('gone'))return;const busy=cur||edit||openSh||['#spot','#fo','#cc'].some(q=>$(q).classList.contains('on'));closeAll();if(!busy&&pg()>0)pager.scrollTo({left:0,behavior:'smooth'})};
+let acT=0;window.onAppsChanged=()=>{clearTimeout(acT);acT=setTimeout(()=>location.reload(),800)};
 lockHome();
 apply();
 </script>

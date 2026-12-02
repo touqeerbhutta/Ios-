@@ -13,6 +13,14 @@ android {
         versionCode 1
         versionName '1.0'
     }
+    signingConfigs {
+        debug {
+            storeFile file('launcher.keystore')
+            storePassword 'android'
+            keyAlias 'launcher'
+            keyPassword 'android'
+        }
+    }
     buildTypes {
         release { minifyEnabled false }
     }
